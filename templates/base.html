@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}BloodBridge – Optimizing Blood Resources{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}">
+</head>
+<body data-authenticated="{{ 'true' if is_authenticated else 'false' }}" data-role="{{ current_user.role if current_user else '' }}">
+    <!-- Full-Site Background Interactive Pulse & Cursor Layer -->
+    <canvas id="bgVitalsCanvas" class="bg-vitals-canvas" aria-hidden="true"></canvas>
+    <div id="cursorGlow" class="cursor-glow" aria-hidden="true"></div>
+    <div id="cursorRing" class="cursor-ring" aria-hidden="true"></div>
+
+    <!-- Top Navigation -->
+    <header class="navbar-wrapper">
+        <nav class="navbar container" aria-label="Primary Navigation">
+            <a href="{{ url_for('home_page') }}" class="brand" aria-label="BloodBridge Home">
+                <span class="brand-logo" aria-hidden="true">
+                    <svg viewBox="0 0 40 40" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="40" height="40" rx="10" fill="url(#bbGrad)"/>
+                        <path d="M20 8C20 8 11.5 17.5 11.5 23.5C11.5 28.2 15.3 32 20 32C24.7 32 28.5 28.2 28.5 23.5C28.5 17.5 20 8 20 8Z" fill="#FFFFFF"/>
+                        <path d="M20 17V27M15 22H25" stroke="#0D9488" stroke-width="2.4" stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="bbGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#0F2942"/>
+                                <stop offset="1" stop-color="#0D9488"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">BloodBridge</span>
+                    <span class="brand-tagline">AWS Cloud Blood Network</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <div class="nav-menu" id="navMenu">
+                <ul class="nav-links">
+                    <li><a href="{{ url_for('home_page') }}" class="nav-link {% if request.endpoint in ['home', 'home_page'] %}active{% endif %}">Home</a></li>
+                    <li><a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About</a></li>
+                    <li><a href="{{ url_for('find_blood') }}" class="nav-link {% if request.endpoint == 'find_blood' %}active{% endif %}">Find Blood</a></li>
+                    <li><a href="{{ url_for('register') }}" class="nav-link {% if request.endpoint == 'register' %}active{% endif %}">Register Donor</a></li>
+                    <li><a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a></li>
+                </ul>
+
+                <div class="nav-auth">
+                    {% if is_authenticated %}
+                        <span class="auth-badge" title="Signed in as {{ current_user.username }}">
+                            <span class="status-dot online"></span>
+                            {{ current_user.username }} ({{ current_user.role|title }})
+                        </span>
+                        <form action="{{ url_for('logout_form') }}" method="POST" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-outline-light btn-sm">Sign Out</button>
+                        </form>
+                    {% else %}
+                        <a href="{{ url_for('login_page', next=request.path if request.path != '/login' else '/home') }}" class="btn btn-teal btn-sm">Sign In / Register</a>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="container flash-stack" role="status" aria-live="polite">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        <span>{{ message }}</span>
+                        <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Staff / Admin Login Modal -->
+    <div id="loginModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="loginModalTitle">Authorized Access</h2>
+                    <p class="modal-subtitle">Sign in as Staff Coordinator or Admin to view donor contacts and manage records.</p>
+                </div>
+                <button type="button" class="modal-close" id="closeLoginModalBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="modalLoginForm" class="stack-form">
+                <div class="form-group">
+                    <label for="modalUsername">Username</label>
+                    <input type="text" id="modalUsername" name="username" required autocomplete="username" placeholder="Enter username">
+                </div>
+                <div class="form-group">
+                    <label for="modalPassword">Password</label>
+                    <input type="password" id="modalPassword" name="password" required autocomplete="current-password" placeholder="Enter password">
+                </div>
+                <div id="modalLoginError" class="form-error-banner" hidden></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-light" id="cancelLoginModalBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="modalLoginSubmit">Sign In</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <div class="footer-title">
+                    <span class="footer-dot"></span>
+                    <strong>BloodBridge</strong>
+                </div>
+                <p>Optimizing blood resource coordination with high-availability AWS EC2 compute, Amazon DynamoDB storage, and least-privilege AWS IAM security.</p>
+            </div>
+            <div>
+                <h4>Navigation</h4>
+                <ul class="footer-links">
+                    <li><a href="{{ url_for('home_page') }}">Home</a></li>
+                    <li><a href="{{ url_for('about') }}">About Architecture</a></li>
+                    <li><a href="{{ url_for('find_blood') }}">Find Blood</a></li>
+                    <li><a href="{{ url_for('register') }}">Register Donor</a></li>
+                    <li><a href="{{ url_for('dashboard') }}">Admin Dashboard</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Cloud &amp; Security</h4>
+                <ul class="footer-meta">
+                    <li>Compute: Amazon EC2 Linux</li>
+                    <li>Database: Amazon DynamoDB (<code>BloodDonors</code>)</li>
+                    <li>Security: IAM Instance Profile &amp; Role Auth</li>
+                    <li>SDK: Python Boto3</li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <div class="container footer-bottom-inner">
+                <span>&copy; 2026 BloodBridge Healthcare Cloud Initiative.</span>
+                <span>Every drop tracked responsibly.</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js', v='7') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

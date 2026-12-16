@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Sign In &amp; Register – BloodBridge 3D Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}">
+</head>
+<body class="login-3d-body" data-authenticated="{{ 'true' if is_authenticated else 'false' }}">
+    <!-- Fast Interactive Cursor FX -->
+    <div id="cursorGlow" class="cursor-glow cursor-glow-crimson" aria-hidden="true"></div>
+    <div id="cursorRing" class="cursor-ring cursor-ring-crimson" aria-hidden="true"></div>
+
+    <!-- Full-Screen 3D Glossy Crimson Blood Droplets & Rising/Dissolving Liquid Pool -->
+    <canvas id="bloodDrop3DCanvas" class="blood-drop-canvas" aria-hidden="true"></canvas>
+
+    <!-- Floating Minimal Top Bar -->
+    <header class="login-3d-nav">
+        <div class="container login-3d-nav-inner">
+            <a href="{{ url_for('home_page') }}" class="brand" aria-label="BloodBridge Home">
+                <span class="brand-logo" aria-hidden="true">
+                    <svg viewBox="0 0 40 40" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="40" height="40" rx="10" fill="url(#bbLoginGrad)"/>
+                        <path d="M20 8C20 8 11.5 17.5 11.5 23.5C11.5 28.2 15.3 32 20 32C24.7 32 28.5 28.2 28.5 23.5C28.5 17.5 20 8 20 8Z" fill="#FFFFFF"/>
+                        <path d="M20 17V27M15 22H25" stroke="#E11D48" stroke-width="2.4" stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="bbLoginGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#881337"/>
+                                <stop offset="1" stop-color="#E11D48"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">BloodBridge</span>
+                    <span class="brand-tagline">AWS Cloud Blood Network</span>
+                </span>
+            </a>
+
+            <div class="login-3d-nav-links">
+                <a href="{{ url_for('home_page') }}" class="nav-link">Home</a>
+                <a href="{{ url_for('find_blood') }}" class="nav-link">Find Blood</a>
+                <a href="{{ url_for('register') }}" class="nav-link">Register Donor</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Centered 3D Glassmorphic Login & Registration Panel -->
+    <main class="login-3d-stage">
+        <div class="login-glass-wrapper">
+            <section class="login-glass-card tilt-3d-surface" data-tilt-3d data-tilt-intensity="6" aria-labelledby="login3DTitle">
+                <div class="login-glass-glow-edge" aria-hidden="true"></div>
+
+                <div class="login-glass-header">
+                    <div class="login-glass-emblem" aria-hidden="true">
+                        <svg viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M24 6C24 6 12 19.5 12 28.5C12 35.4 17.4 41 24 41C30.6 41 36 35.4 36 28.5C36 19.5 24 6 24 6Z" fill="url(#emblemDropGrad)"/>
+                            <ellipse cx="19.5" cy="24" rx="2.8" ry="6" transform="rotate(-18 19.5 24)" fill="rgba(255,255,255,0.45)"/>
+                            <defs>
+                                <linearGradient id="emblemDropGrad" x1="16" y1="8" x2="34" y2="40" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#FB7185"/>
+                                    <stop offset="0.55" stop-color="#E11D48"/>
+                                    <stop offset="1" stop-color="#881337"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <span class="login-kicker">Welcome to BloodBridge</span>
+                    <h1 id="login3DTitle">
+                        {{ 'Create User Account' if auth_mode == 'register' else 'Sign In to BloodBridge' }}
+                    </h1>
+                    <p>Sign in or register a new user account to unlock donor contacts and coordinate blood resources.</p>
+                </div>
+
+                <!-- Segmented Mode Switcher: Sign In | Register -->
+                <div class="login-mode-tabs" role="tablist" aria-label="Authentication mode">
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tabSignIn"
+                        class="login-tab-btn {{ 'active' if auth_mode != 'register' else '' }}"
+                        data-auth-tab="login"
+                        aria-selected="{{ 'true' if auth_mode != 'register' else 'false' }}"
+                    >
+                        Sign In
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tabRegister"
+                        class="login-tab-btn {{ 'active' if auth_mode == 'register' else '' }}"
+                        data-auth-tab="register"
+                        aria-selected="{{ 'true' if auth_mode == 'register' else 'false' }}"
+                    >
+                        Register New User
+                    </button>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="login-flash-list" role="status" aria-live="polite">
+                            {% for category, message in messages %}
+                                <div class="login-alert login-alert-{{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Sign In Form -->
+                <form
+                    action="{{ url_for('login_form') }}"
+                    method="POST"
+                    class="login-3d-form"
+                    id="login3DForm"
+                    {% if auth_mode == 'register' %}hidden{% endif %}
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="{{ next_url or '/home' }}">
+                    <input type="hidden" name="source" value="login">
+
+                    <div class="login-field">
+                        <label for="loginUsername">Username</label>
+                        <div class="login-input-wrap">
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <input
+                                type="text"
+                                id="loginUsername"
+                                name="username"
+                                required
+                                autocomplete="username"
+                                placeholder="User, coordinator, or admin username"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="login-field">
+                        <label for="loginPassword">Password</label>
+                        <div class="login-input-wrap">
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            <input
+                                type="password"
+                                id="loginPassword"
+                                name="password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Enter your password"
+                            >
+                            <button type="button" class="password-toggle-btn" id="toggleLoginPassword" aria-label="Show password">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn login-crimson-btn btn-lg btn-block" id="login3DSubmitBtn">
+                        <span>Authenticate &amp; Enter</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path d="M5 12h14M13 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </form>
+
+                <!-- Register New User Form -->
+                <form
+                    action="{{ url_for('register_user_form') }}"
+                    method="POST"
+                    class="login-3d-form"
+                    id="registerUserForm"
+                    {% if auth_mode != 'register' %}hidden{% endif %}
+                    novalidate
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="{{ next_url or '/home' }}">
+
+                    <div class="login-field">
+                        <label for="regFullName">Full Name</label>
+                        <div class="login-input-wrap">
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <input
+                                type="text"
+                                id="regFullName"
+                                name="full_name"
+                                value="{{ reg_data.get('full_name', '') }}"
+                                required
+                                placeholder="e.g., Arjun Mehta"
+                            >
+                        </div>
+                        {% if reg_errors.get('full_name') %}
+                            <span class="login-field-error">{{ reg_errors.get('full_name') }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="login-two-col">
+                        <div class="login-field">
+                            <label for="regUsername">Username</label>
+                            <div class="login-input-wrap compact">
+                                <input
+                                    type="text"
+                                    id="regUsername"
+                                    name="username"
+                                    value="{{ reg_data.get('username', '') }}"
+                                    required
+                                    autocomplete="username"
+                                    placeholder="arjun_m"
+                                >
+                            </div>
+                            {% if reg_errors.get('username') %}
+                                <span class="login-field-error">{{ reg_errors.get('username') }}</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="login-field">
+                            <label for="regEmail">Email</label>
+                            <div class="login-input-wrap compact">
+                                <input
+                                    type="email"
+                                    id="regEmail"
+                                    name="email"
+                                    value="{{ reg_data.get('email', '') }}"
+                                    required
+                                    autocomplete="email"
+                                    placeholder="arjun@example.com"
+                                >
+                            </div>
+                            {% if reg_errors.get('email') %}
+                                <span class="login-field-error">{{ reg_errors.get('email') }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="login-two-col">
+                        <div class="login-field">
+                            <label for="regPassword">Password</label>
+                            <div class="login-input-wrap compact">
+                                <input
+                                    type="password"
+                                    id="regPassword"
+                                    name="password"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Min 6 chars"
+                                >
+                            </div>
+                            {% if reg_errors.get('password') %}
+                                <span class="login-field-error">{{ reg_errors.get('password') }}</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="login-field">
+                            <label for="regConfirmPassword">Confirm Password</label>
+                            <div class="login-input-wrap compact">
+                                <input
+                                    type="password"
+                                    id="regConfirmPassword"
+                                    name="confirm_password"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Repeat password"
+                                >
+                            </div>
+                            {% if reg_errors.get('confirm_password') %}
+                                <span class="login-field-error">{{ reg_errors.get('confirm_password') }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn login-crimson-btn btn-lg btn-block" id="registerUserSubmitBtn">
+                        <span>Create Account &amp; Enter</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="8.5" cy="7" r="4"/>
+                            <line x1="20" y1="8" x2="20" y2="14"/>
+                            <line x1="23" y1="11" x2="17" y2="11"/>
+                        </svg>
+                    </button>
+                </form>
+
+                <div class="role-pill-row">
+                    <span class="trust-pill">Instant User Access</span>
+                    <span class="trust-pill">Unlocks Donor Contacts</span>
+                    <span class="trust-pill">IAM Role Backed</span>
+                </div>
+            </section>
+
+            <div class="login-3d-footer-links">
+                <a href="{{ url_for('home_page') }}">Continue to Home &rarr;</a>
+                <a href="{{ url_for('register') }}">Become a Blood Donor &rarr;</a>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js', v='7') }}"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+local_donors.json
+local_users.json

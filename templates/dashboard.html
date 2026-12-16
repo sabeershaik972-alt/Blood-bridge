@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard – BloodBridge{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container dashboard-header-row">
+        <div>
+            <span class="section-kicker light">Operations &amp; Analytics</span>
+            <h1>BloodBridge Admin Dashboard</h1>
+            <p>Monitor donor supply across blood groups, track recent registrations, and manage donor availability.</p>
+        </div>
+        {% if is_authenticated and health %}
+        <div class="health-pill {{ 'healthy' if health.connected else 'degraded' }}">
+            <span class="status-dot {{ 'online' if health.connected else 'offline' }}"></span>
+            <span>{{ health.backend }}: {{ health.table_name }} ({{ health.table_status if health.connected else 'Offline' }})</span>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section section-light">
+    <div class="container">
+        {% if not is_staff_or_admin %}
+        {% if is_authenticated %}
+        <div class="privacy-banner authorized" style="margin-bottom: 1.5rem;">
+            <div>
+                <strong>Signed in as {{ current_user.username }} (Member):</strong> You have full access to <a href="{{ url_for('find_blood') }}">Find Blood</a> (including donor contact details) and <a href="{{ url_for('register') }}">Donor Registration</a>. Staff Coordinator or Admin credentials are required for Admin Dashboard controls.
+            </div>
+            <a href="{{ url_for('login_page', switch='1', next='/dashboard') }}" class="btn btn-primary btn-sm">Switch to Staff / Admin</a>
+        </div>
+        {% endif %}
+        <!-- Protected Login Gate -->
+        <div class="login-gate-grid">
+            <div class="form-card login-gate-card">
+                <div class="card-head">
+                    <h2>Staff &amp; Admin Sign In</h2>
+                    <p>Authentication is required to view dashboard analytics, donor contact records, and management controls.</p>
+                </div>
+
+                {% if not auth_configured %}
+                <div class="form-error-banner">
+                    No staff or admin credentials are configured. Set <code>ADMIN_USERNAME</code>, <code>ADMIN_PASSWORD</code>, <code>STAFF_USERNAME</code>, and <code>STAFF_PASSWORD</code> in your <code>.env</code> file.
+                </div>
+                {% endif %}
+
+                <form action="{{ url_for('login_form') }}" method="POST" class="stack-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="{{ request.args.get('next', '/dashboard') }}">
+                    <input type="hidden" name="source" value="dashboard">
+
+                    <div class="form-group">
+                        <label for="dashUsername">Username</label>
+                        <input type="text" id="dashUsername" name="username" required autocomplete="username" placeholder="Enter admin or coordinator username">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dashPassword">Password</label>
+                        <input type="password" id="dashPassword" name="password" required autocomplete="current-password" placeholder="Enter password">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Sign In to Dashboard</button>
+                    <a href="{{ url_for('login_page', next='/dashboard') }}" class="btn btn-outline-teal btn-block">Open 3D Immersive Login Portal</a>
+                </form>
+            </div>
+
+            <aside class="info-card navy-card">
+                <h3>Role-Based Access Control</h3>
+                <ul class="check-list light-checks">
+                    <li><strong>Coordinator (Staff):</strong> View full contact details, monitor blood group analytics, and toggle donor availability status.</li>
+                    <li><strong>Administrator (Admin):</strong> Full access including permanent deletion of donor records in Amazon DynamoDB.</li>
+                </ul>
+                <p class="small-note">AWS credentials are never stored in code—EC2 connects to DynamoDB using an attached IAM Role.</p>
+            </aside>
+        </div>
+
+        {% else %}
+        <!-- Authenticated Dashboard Content -->
+        {% if db_error %}
+        <div class="form-error-banner">
+            Unable to load data from DynamoDB: {{ db_error }}
+        </div>
+        {% endif %}
+
+        <!-- KPI Summary Cards -->
+        <div class="kpi-grid">
+            <article class="kpi-card">
+                <span class="kpi-label">Total Registered Donors</span>
+                <strong class="kpi-value" id="kpiTotalDonors" data-count="{{ stats.total_donors if stats else 0 }}">{{ stats.total_donors if stats else 0 }}</strong>
+                <span class="kpi-sub">All records in BloodDonors</span>
+            </article>
+            <article class="kpi-card teal">
+                <span class="kpi-label">Available Donors</span>
+                <strong class="kpi-value" id="kpiAvailableDonors" data-count="{{ stats.available_donors if stats else 0 }}">{{ stats.available_donors if stats else 0 }}</strong>
+                <span class="kpi-sub">Ready for immediate outreach</span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-label">Unavailable Donors</span>
+                <strong class="kpi-value" id="kpiUnavailableDonors" data-count="{{ stats.unavailable_donors if stats else 0 }}">{{ stats.unavailable_donors if stats else 0 }}</strong>
+                <span class="kpi-sub">Temporarily deferred / inactive</span>
+            </article>
+            <article class="kpi-card navy">
+                <span class="kpi-label">Cities Covered</span>
+                <strong class="kpi-value" id="kpiTotalCities" data-count="{{ stats.total_cities if stats else 0 }}">{{ stats.total_cities if stats else 0 }}</strong>
+                <span class="kpi-sub">Active service locations</span>
+            </article>
+        </div>
+
+        <!-- Blood Group Stats + Recent Registrations -->
+        <div class="dashboard-split">
+            <div class="panel-card">
+                <div class="panel-card-header">
+                    <div>
+                        <h2>Blood Group Statistics</h2>
+                        <p class="muted-text">Available vs. total registered donors across all 8 groups</p>
+                    </div>
+                </div>
+                <div class="bg-stats-list" id="bgStatsList">
+                    {% set total_all = stats.total_donors if stats and stats.total_donors > 0 else 1 %}
+                    {% for bg in blood_groups %}
+                        {% set entry = stats.blood_group_stats[bg] if stats else {'total': 0, 'available': 0} %}
+                        {% set pct = ((entry.total / total_all) * 100) | round(1) if stats and stats.total_donors > 0 else 0 %}
+                        <div class="bg-stat-row" data-bg="{{ bg }}">
+                            <div class="bg-stat-label">
+                                <span class="blood-pill">{{ bg }}</span>
+                                <span class="bg-stat-numbers">
+                                    <strong class="bg-avail">{{ entry.available }}</strong> avail /
+                                    <span class="bg-total">{{ entry.total }}</span> total
+                                </span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" style="width: {{ pct }}%;"></div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="panel-card">
+                <div class="panel-card-header">
+                    <div>
+                        <h2>Recent Registrations</h2>
+                        <p class="muted-text">Latest donor profiles added to DynamoDB</p>
+                    </div>
+                    <a href="{{ url_for('register') }}" class="btn btn-outline-teal btn-sm">+ Add Donor</a>
+                </div>
+                <div class="recent-list" id="recentRegistrationsList">
+                    {% if stats and stats.recent_registrations %}
+                        {% for item in stats.recent_registrations %}
+                        <div class="recent-item">
+                            <div class="recent-left">
+                                <span class="blood-pill">{{ item.blood_group }}</span>
+                                <div>
+                                    <strong>{{ item.full_name }}</strong>
+                                    <div class="recent-sub">{{ item.city }} &bull; <code>{{ item.donor_id }}</code></div>
+                                </div>
+                            </div>
+                            <div class="recent-right">
+                                <span class="status-pill {{ 'available' if item.availability_status == 'Available' else 'unavailable' }}">
+                                    {{ item.availability_status }}
+                                </span>
+                                <span class="recent-date">{{ item.created_at[:10] }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-inline">No registrations yet.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Donor Management Table -->
+        <div class="panel-card table-panel">
+            <div class="panel-card-header wrap-header">
+                <div>
+                    <h2>Donor Management</h2>
+                    <p class="muted-text">
+                        Update availability status in real time.
+                        {% if is_admin %}
+                            Signed in as <strong>Admin</strong> — delete authorization enabled.
+                        {% else %}
+                            Signed in as <strong>Staff</strong> — delete requires Admin role.
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="table-filters">
+                    <input type="search" id="dashSearchInput" placeholder="Filter by name, city, or ID..." aria-label="Filter donors">
+                    <select id="dashBgFilter" aria-label="Filter by blood group">
+                        <option value="">All Groups</option>
+                        {% for bg in blood_groups %}
+                            <option value="{{ bg }}">{{ bg }}</option>
+                        {% endfor %}
+                    </select>
+                    <select id="dashStatusFilter" aria-label="Filter by status">
+                        <option value="">All Statuses</option>
+                        {% for status in availability_statuses %}
+                            <option value="{{ status }}">{{ status }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="data-table" id="donorManagementTable">
+                    <thead>
+                        <tr>
+                            <th>Donor ID</th>
+                            <th>Name</th>
+                            <th>Blood Group</th>
+                            <th>City</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="donorTableBody">
+                        {% if donors %}
+                            {% for donor in donors %}
+                            <tr
+                                data-donor-id="{{ donor.donor_id }}"
+                                data-name="{{ donor.full_name|lower }}"
+                                data-city="{{ donor.city|lower }}"
+                                data-bg="{{ donor.blood_group }}"
+                                data-status="{{ donor.availability_status }}"
+                            >
+                                <td><code>{{ donor.donor_id }}</code></td>
+                                <td><strong>{{ donor.full_name }}</strong></td>
+                                <td><span class="blood-pill">{{ donor.blood_group }}</span></td>
+                                <td>{{ donor.city }}</td>
+                                <td>
+                                    <div class="table-contact">
+                                        <span>{{ donor.mobile_number }}</span>
+                                        <small>{{ donor.email }}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="status-pill {{ 'available' if donor.availability_status == 'Available' else 'unavailable' }}" data-status-pill>
+                                        {{ donor.availability_status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-teal toggle-availability-btn"
+                                            data-donor-id="{{ donor.donor_id }}"
+                                            data-current-status="{{ donor.availability_status }}"
+                                        >
+                                            Set {{ 'Unavailable' if donor.availability_status == 'Available' else 'Available' }}
+                                        </button>
+                                        {% if is_admin %}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-danger delete-donor-btn"
+                                            data-donor-id="{{ donor.donor_id }}"
+                                            data-donor-name="{{ donor.full_name }}"
+                                        >
+                                            Delete
+                                        </button>
+                                        {% else %}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-light"
+                                            disabled
+                                            title="Admin role required to delete donor records"
+                                        >
+                                            Admin Only
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr id="noDonorsRow">
+                                <td colspan="7" class="empty-cell">No donor records found in DynamoDB.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <div>
+                <h2 id="deleteModalTitle">Confirm Donor Deletion</h2>
+                <p class="modal-subtitle">This permanently deletes the donor record from AWS DynamoDB.</p>
+            </div>
+            <button type="button" class="modal-close" id="closeDeleteModalBtn" aria-label="Close modal">&times;</button>
+        </div>
+        <p class="modal-body-text">Are you sure you want to delete <strong id="deleteDonorName"></strong> (<code id="deleteDonorId"></code>)?</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-light" id="cancelDeleteModalBtn">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete Record</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

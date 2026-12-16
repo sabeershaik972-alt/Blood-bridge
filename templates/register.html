@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Register Donor – BloodBridge{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <span class="section-kicker light">Donor Enrollment</span>
+        <h1>Become a BloodBridge Donor</h1>
+        <p>Join our verified donor network. Your registration is securely persisted in Amazon DynamoDB (<code>BloodDonors</code>) and contact details are protected behind authorized access.</p>
+    </div>
+</section>
+
+<section class="section section-light">
+    <div class="container register-layout">
+        <div class="form-card">
+            <div class="card-head">
+                <h2>Donor Registration Form</h2>
+                <p>All fields marked with <span class="required-star">*</span> are required.</p>
+            </div>
+
+            {% if created_donor %}
+            <div class="success-banner" id="serverSuccessBanner">
+                <div>
+                    <h3>Registration Confirmed</h3>
+                    <p>Donor <strong>{{ created_donor.full_name }}</strong> ({{ created_donor.blood_group }}) has been saved with ID <code>{{ created_donor.donor_id }}</code>.</p>
+                </div>
+                <a href="{{ url_for('find_blood', blood_group=created_donor.blood_group) }}" class="btn btn-teal btn-sm">View in Search</a>
+            </div>
+            {% endif %}
+
+            <div class="success-banner" id="ajaxSuccessBanner" hidden>
+                <div>
+                    <h3>Registration Confirmed</h3>
+                    <p id="ajaxSuccessText"></p>
+                </div>
+                <a href="{{ url_for('find_blood') }}" class="btn btn-teal btn-sm">Find Blood</a>
+            </div>
+
+            <div class="form-error-banner" id="registerFormError" hidden></div>
+
+            <form id="donorRegisterForm" action="{{ url_for('register') }}" method="POST" novalidate class="stack-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="full_name">Full Name <span class="required-star">*</span></label>
+                        <input
+                            type="text"
+                            id="full_name"
+                            name="full_name"
+                            value="{{ form_data.get('full_name', '') }}"
+                            placeholder="e.g., Priya Nair"
+                            required
+                            minlength="2"
+                            maxlength="100"
+                        >
+                        <span class="field-error" id="error_full_name">{{ errors.get('full_name', '') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email Address <span class="required-star">*</span></label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            value="{{ form_data.get('email', '') }}"
+                            placeholder="e.g., priya.nair@example.com"
+                            required
+                            maxlength="120"
+                        >
+                        <span class="field-error" id="error_email">{{ errors.get('email', '') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="mobile_number">Mobile Number <span class="required-star">*</span></label>
+                        <input
+                            type="tel"
+                            id="mobile_number"
+                            name="mobile_number"
+                            value="{{ form_data.get('mobile_number', '') }}"
+                            placeholder="e.g., +1 555 234 5678"
+                            required
+                        >
+                        <span class="field-hint">10 to 15 digits (optional + country code).</span>
+                        <span class="field-error" id="error_mobile_number">{{ errors.get('mobile_number', '') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="blood_group">Blood Group <span class="required-star">*</span></label>
+                        <select id="blood_group" name="blood_group" required>
+                            <option value="">Select Blood Group</option>
+                            {% for bg in blood_groups %}
+                                <option value="{{ bg }}" {% if form_data.get('blood_group', '').upper() == bg %}selected{% endif %}>{{ bg }}</option>
+                            {% endfor %}
+                        </select>
+                        <span class="field-error" id="error_blood_group">{{ errors.get('blood_group', '') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="city">City <span class="required-star">*</span></label>
+                        <input
+                            type="text"
+                            id="city"
+                            name="city"
+                            value="{{ form_data.get('city', '') }}"
+                            placeholder="e.g., Seattle"
+                            required
+                            minlength="2"
+                            maxlength="80"
+                        >
+                        <span class="field-error" id="error_city">{{ errors.get('city', '') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="availability_status">Availability Status <span class="required-star">*</span></label>
+                        <select id="availability_status" name="availability_status" required>
+                            {% set selected_status = form_data.get('availability_status', 'Available') %}
+                            {% for status in availability_statuses %}
+                                <option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ status }}</option>
+                            {% endfor %}
+                        </select>
+                        <span class="field-error" id="error_availability_status">{{ errors.get('availability_status', '') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-lg" id="registerSubmitBtn">
+                        Register Donor
+                    </button>
+                    <button type="reset" class="btn btn-light btn-lg">Clear Form</button>
+                </div>
+            </form>
+        </div>
+
+        <aside class="info-sidebar">
+            <div class="info-card">
+                <h3>Donor Eligibility Checklist</h3>
+                <ul class="check-list">
+                    <li>Age between 18 and 65 years in good general health</li>
+                    <li>Minimum weight of 50 kg (110 lbs)</li>
+                    <li>At least 56 days since your last whole-blood donation</li>
+                    <li>No recent fever, infection, or major surgery</li>
+                </ul>
+            </div>
+
+            <div class="info-card navy-card">
+                <h3>Privacy &amp; Data Protection</h3>
+                <p>Your email and mobile number are stored securely in Amazon DynamoDB and <strong>never displayed publicly</strong>. Only authenticated hospital coordinators and administrators can access contact details during urgent blood matching.</p>
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}

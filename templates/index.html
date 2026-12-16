@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+
+{% block title %}BloodBridge – Optimizing Blood Resources Using AWS{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="hero-ambient" aria-hidden="true"></div>
+    <div class="container hero-grid">
+        <div class="hero-content">
+            <span class="eyebrow-badge anim-stagger-1">AWS EC2 &bull; DynamoDB &bull; IAM Integrated</span>
+            <h1 class="anim-stagger-2">Connecting Life-Saving Blood Donors in Real Time.</h1>
+            <p class="hero-lead anim-stagger-3">
+                Welcome to <strong>BloodBridge</strong> — a secure, cloud-native healthcare coordination platform designed to optimize blood donor discovery, availability tracking, and hospital resource management.
+            </p>
+            <div class="hero-actions anim-stagger-4">
+                <a href="{{ url_for('find_blood') }}" class="btn btn-teal btn-lg">
+                    <span>Search Blood</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                </a>
+                <a href="{{ url_for('register') }}" class="btn btn-outline-light btn-lg">
+                    <span>Become a Donor</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </a>
+            </div>
+            <div class="hero-trust-row anim-stagger-5">
+                <div class="trust-pill">Zero Hardcoded AWS Keys</div>
+                <div class="trust-pill">Role-Protected Contact Privacy</div>
+                <div class="trust-pill">Sub-Second DynamoDB Lookups</div>
+            </div>
+        </div>
+
+        <div class="hero-panel anim-stagger-3">
+            <div class="glass-stat-card tilt-3d-surface" data-tilt-3d data-tilt-intensity="6">
+                <div class="panel-header">
+                    <span class="panel-title">3D BloodBridge Holo-Interface</span>
+                    <span class="live-chip">
+                        <span class="status-dot online"></span>
+                        {{ 'Connected' if stats is not none else 'Standby' }}
+                    </span>
+                </div>
+
+                <!-- Dual 3D Holographic Showcase: Rolling Globe + 3D Beating Heart -->
+                <div class="holo-showcase-grid">
+                    <div class="globe-stage tilt-3d-surface" data-tilt-3d data-tilt-intensity="10">
+                        <div class="globe-orbit-ring" aria-hidden="true"></div>
+                        <div class="globe-orbit-ring secondary" aria-hidden="true"></div>
+                        <canvas id="bloodGlobeCanvas" class="globe-canvas" width="210" height="210" aria-label="Interactive rotating global blood network visualization"></canvas>
+                        <div class="globe-overlay-badge">
+                            <span class="pulse-heart" aria-hidden="true"></span>
+                            <span>3D Globe &bull; Drag to Spin</span>
+                        </div>
+                    </div>
+
+                    <div class="heart-holo-stage tilt-3d-surface" data-tilt-3d data-tilt-intensity="10" aria-label="3D Holographic cardiac telemetry monitor">
+                        <div class="holo-cone" aria-hidden="true"></div>
+                        <div class="holo-scanline" aria-hidden="true"></div>
+                        <div class="holo-3d-gyro" aria-hidden="true">
+                            <span class="gyro-ring g1"></span>
+                            <span class="gyro-ring g2"></span>
+                        </div>
+                        <div class="holo-heart-wrap">
+                            <svg class="holo-heart-svg" viewBox="0 0 180 190" width="144" height="152" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Glowing 3D holographic anatomical heart">
+                                <defs>
+                                    <radialGradient id="heartCoreGlow" cx="50%" cy="52%" r="50%">
+                                        <stop offset="0%" stop-color="#67E8F9" stop-opacity="0.95"/>
+                                        <stop offset="48%" stop-color="#14B8A6" stop-opacity="0.65"/>
+                                        <stop offset="100%" stop-color="#0F2942" stop-opacity="0.25"/>
+                                    </radialGradient>
+                                    <linearGradient id="vesselGrad" x1="0" y1="0" x2="180" y2="190" gradientUnits="userSpaceOnUse">
+                                        <stop stop-color="#A5F3FC"/>
+                                        <stop offset="1" stop-color="#0D9488"/>
+                                    </linearGradient>
+                                    <filter id="holoGlow" x="-25%" y="-25%" width="150%" height="150%">
+                                        <feGaussianBlur stdDeviation="3.2" result="blur"/>
+                                        <feMerge>
+                                            <feMergeNode in="blur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+                                <!-- Superior Vena Cava & Aortic Arch Vessels -->
+                                <path d="M68 56V26C68 20 76 20 76 26V52" stroke="url(#vesselGrad)" stroke-width="6.5" stroke-linecap="round" filter="url(#holoGlow)"/>
+                                <path d="M84 52V28C84 14 114 14 116 32C117 44 109 53 102 58" stroke="#67E8F9" stroke-width="7.5" stroke-linecap="round" filter="url(#holoGlow)"/>
+                                <path d="M90 18V9M101 18V8M111 23L116 14" stroke="#A5F3FC" stroke-width="3.2" stroke-linecap="round"/>
+                                <path d="M104 62C118 55 130 56 135 63" stroke="#5EEAD4" stroke-width="5" stroke-linecap="round" filter="url(#holoGlow)"/>
+                                <!-- Anatomical Heart Body -->
+                                <path d="M88 52C71 45 48 56 44 82C39 112 63 142 93 161C99 165 107 164 113 158C136 136 144 102 135 76C128 57 107 49 88 52Z" fill="url(#heartCoreGlow)" stroke="#67E8F9" stroke-width="2.1" filter="url(#holoGlow)"/>
+                                <!-- Internal Chambers & Coronary Artery Mesh -->
+                                <path d="M86 58C80 78 82 104 98 152" stroke="#A5F3FC" stroke-opacity="0.72" stroke-width="1.6" stroke-dasharray="3 3"/>
+                                <path d="M56 84C72 90 84 106 88 128M124 82C110 92 103 110 103 136M72 108C85 113 96 122 102 142" stroke="#CFFAFE" stroke-opacity="0.8" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M52 100C66 100 76 112 78 126" stroke="#5EEAD4" stroke-opacity="0.7" stroke-width="1.3" stroke-linecap="round"/>
+                                <!-- Live Bio-Pulse Node -->
+                                <circle cx="91" cy="96" r="4" fill="#FFFFFF" filter="url(#holoGlow)"/>
+                            </svg>
+                        </div>
+                        <div class="holo-pedestal" aria-hidden="true">
+                            <span class="pedestal-ring r1"></span>
+                            <span class="pedestal-ring r2"></span>
+                            <span class="pedestal-ring r3"></span>
+                        </div>
+                        <div class="heart-vitals-pills">
+                            <span class="vital-chip">HR <strong id="liveHrValue">72</strong> bpm</span>
+                            <span class="vital-chip">SpO2 <strong id="liveSpo2Value">98%</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi">
+                        <span class="mini-kpi-label">Registered Donors</span>
+                        <strong class="mini-kpi-value" {% if stats %}data-count="{{ stats.total_donors }}"{% endif %}>{{ stats.total_donors if stats else '—' }}</strong>
+                    </div>
+                    <div class="mini-kpi accent">
+                        <span class="mini-kpi-label">Available Now</span>
+                        <strong class="mini-kpi-value" {% if stats %}data-count="{{ stats.available_donors }}"{% endif %}>{{ stats.available_donors if stats else '—' }}</strong>
+                    </div>
+                    <div class="mini-kpi">
+                        <span class="mini-kpi-label">Cities Covered</span>
+                        <strong class="mini-kpi-value" {% if stats %}data-count="{{ stats.total_cities }}"{% endif %}>{{ stats.total_cities if stats else '—' }}</strong>
+                    </div>
+                    <div class="mini-kpi">
+                        <span class="mini-kpi-label">Blood Groups</span>
+                        <strong class="mini-kpi-value">8 Types</strong>
+                    </div>
+                </div>
+                <div class="blood-group-strip">
+                    {% for bg in blood_groups %}
+                        <a href="{{ url_for('find_blood', blood_group=bg) }}" class="bg-chip" title="Search {{ bg }} donors">
+                            <span class="bg-label">{{ bg }}</span>
+                            {% if stats %}
+                                <span class="bg-count">{{ stats.blood_group_stats[bg].available }}</span>
+                            {% endif %}
+                        </a>
+                    {% endfor %}
+                </div>
+                {% if db_error %}
+                    <p class="panel-note">Database note: {{ db_error }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Workflow Highlights -->
+<section class="section section-light">
+    <div class="container">
+        <div class="section-header centered">
+            <span class="section-kicker">How It Works</span>
+            <h2>Streamlined Blood Resource Coordination</h2>
+            <p>Built for donors, medical coordinators, and hospital administrators to act quickly without compromising privacy.</p>
+        </div>
+
+        <div class="card-grid three-col">
+            <article class="feature-card">
+                <div class="feature-icon teal">01</div>
+                <h3>Register in Seconds</h3>
+                <p>Voluntary donors submit verified blood group, city, and current availability status directly into the encrypted <code>BloodDonors</code> DynamoDB table.</p>
+                <a href="{{ url_for('register') }}" class="text-link">Register as a donor &rarr;</a>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon navy">02</div>
+                <h3>Search with Privacy Controls</h3>
+                <p>Anyone can check donor availability by blood group and city, while personal mobile numbers and emails remain masked unless signed in as authorized personnel.</p>
+                <a href="{{ url_for('find_blood') }}" class="text-link">Search available blood &rarr;</a>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon teal">03</div>
+                <h3>Manage via Admin Dashboard</h3>
+                <p>Authorized staff monitor blood group inventory, update donor availability in real time, and administrators enforce lifecycle record management.</p>
+                <a href="{{ url_for('dashboard') }}" class="text-link">Open dashboard &rarr;</a>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- About & AWS Architecture Section -->
+<section id="about" class="section">
+    <div class="container about-grid">
+        <div class="about-copy">
+            <span class="section-kicker">About BloodBridge</span>
+            <h2>Cloud-Native Healthcare Architecture Powered by AWS</h2>
+            <p>
+                <strong>BloodBridge – Optimizing Blood Resources Using AWS EC2, DynamoDB, and IAM Integration</strong> eliminates delays caused by fragmented donor spreadsheets. By combining Flask microservices with managed AWS infrastructure, BloodBridge delivers reliable uptime and strict access governance.
+            </p>
+            <div class="architecture-list">
+                <div class="arch-item">
+                    <div class="arch-badge">EC2</div>
+                    <div>
+                        <h4>Amazon EC2 Linux Hosting</h4>
+                        <p>Runs the Python Flask application behind Gunicorn and Nginx with environment-based configuration and health monitoring.</p>
+                    </div>
+                </div>
+                <div class="arch-item">
+                    <div class="arch-badge">DDB</div>
+                    <div>
+                        <h4>Amazon DynamoDB (<code>BloodDonors</code>)</h4>
+                        <p>Stores donor profiles keyed by <code>donor_id</code> using Boto3 for low-latency writes, filtered searches, and atomic availability updates.</p>
+                    </div>
+                </div>
+                <div class="arch-item">
+                    <div class="arch-badge">IAM</div>
+                    <div>
+                        <h4>AWS IAM Role Integration</h4>
+                        <p>Uses an EC2 IAM Instance Profile scoped exclusively to required DynamoDB actions—zero AWS access keys stored in code.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="compatibility-card">
+            <h3>Blood Group Quick Reference</h3>
+            <p class="muted-text">Click any blood group below to search matching available donors immediately.</p>
+            <div class="compat-table-wrap">
+                <table class="compat-table">
+                    <thead>
+                        <tr>
+                            <th>Group</th>
+                            <th>Can Donate To</th>
+                            <th>Can Receive From</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><span class="blood-pill">O-</span></td><td>All Blood Groups</td><td>O-</td></tr>
+                        <tr><td><span class="blood-pill">O+</span></td><td>O+, A+, B+, AB+</td><td>O+, O-</td></tr>
+                        <tr><td><span class="blood-pill">A-</span></td><td>A-, A+, AB-, AB+</td><td>A-, O-</td></tr>
+                        <tr><td><span class="blood-pill">A+</span></td><td>A+, AB+</td><td>A+, A-, O+, O-</td></tr>
+                        <tr><td><span class="blood-pill">B-</span></td><td>B-, B+, AB-, AB+</td><td>B-, O-</td></tr>
+                        <tr><td><span class="blood-pill">B+</span></td><td>B+, AB+</td><td>B+, B-, O+, O-</td></tr>
+                        <tr><td><span class="blood-pill">AB-</span></td><td>AB-, AB+</td><td>AB-, A-, B-, O-</td></tr>
+                        <tr><td><span class="blood-pill">AB+</span></td><td>AB+ Only</td><td>All Blood Groups</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if scroll_to == 'about' %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const aboutEl = document.getElementById("about");
+    if (aboutEl) {
+        aboutEl.scrollIntoView({ behavior: "smooth" });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}
